@@ -9,7 +9,7 @@ Local Codex skills for working with the DFRobot Unihiker K10 board. Install thes
 | Skill | Use it for | Current notes |
 | --- | --- | --- |
 | `unihiker-k10-arduino` | Arduino/C++ sketches, K10 BSP setup, serial upload, Arduino API lookup, screen/sensor/RGB/audio/AI examples. | Uses FQBN `UNIHIKER:esp32:k10`; includes Windows `arduino-cli.exe`; documents Arduino CLI `build_cache.*` rather than older cache keys. |
-| `unihiker-k10-platformio` | PlatformIO CLI projects, K10 Arduino/C++ builds, serial upload, monitoring, ASR audio diagnostics, and workshop offline support bundles. | Uses DFRobot's `platform-unihiker`; documents stale startup DMA and ES7243E/I2S wake-word troubleshooting; includes macOS and Windows offline installers. |
+| `unihiker-k10-platformio` | PlatformIO CLI projects, K10 Arduino/C++ builds, serial upload, monitoring, hardware-free screen simulation, ASR audio diagnostics, and workshop offline support bundles. | Uses DFRobot's `platform-unihiker`; documents stale startup DMA and ES7243E/I2S wake-word troubleshooting; includes macOS and Windows offline installers plus an esp32sim board model for running firmware without hardware. |
 | `unihiker-k10-box-platformio` | PlatformIO/LVGL projects for the K10 information-technology experiment box, including sensors, six-axis games, audio visualization, and actuators. | Separates K10-native and box hardware; covers QMI8658 tilt/flick control, microphone FFT, line tracking, knob motors, LVGL constraints, and safe outputs. |
 | `k10-compile-server` | Remote LAN compilation for PlatformIO K10 projects, browser Web Serial flashing, firmware download, and server-side USB flash. | Use an existing HTTPS compile server on port 8900, or self-host from `rockets-cn/unihiker-k10-compile-server`; preferred client upload needs only Chrome/Edge. |
 | `unihiker-k10-micropython` | Flashing MicroPython, uploading `main.py`, MicroPython API lookup, REPL-oriented troubleshooting. | Bundles K10 MicroPython firmware `v0.9.2`; only `main.py` auto-runs after reset. |
@@ -22,7 +22,7 @@ Agents should read `AGENT_INDEX.md` first, then load only the matching skill for
 | User intent | Load |
 | --- | --- |
 | Arduino sketch, C++ API, serial upload, K10 BSP setup | `unihiker-k10-arduino/SKILL.md` |
-| PlatformIO CLI project, PlatformIO upload, offline workshop bundle | `unihiker-k10-platformio/SKILL.md` |
+| PlatformIO CLI project, PlatformIO upload, offline workshop bundle, hardware-free simulation | `unihiker-k10-platformio/SKILL.md` |
 | K10 experiment-box sensors, QMI8658 games, line tracker, audio FFT, LVGL dashboard, motors, buzzer, or traffic lights | `unihiker-k10-box-platformio/SKILL.md` |
 | LAN compile server build, browser Web Serial flash, firmware download, server-side flash | `k10-compile-server/SKILL.md` |
 | MicroPython firmware, `main.py`, `mpremote`, Python API | `unihiker-k10-micropython/SKILL.md` |
@@ -138,6 +138,16 @@ Use the PlatformIO skill when you want K10 Arduino/C++ development through `pio`
    ```bash
    pio device monitor -d my-k10-project --port /dev/cu.usbmodem2201 --baud 115200
    ```
+
+4. Optional: run the built firmware in an emulator and inspect the screen with no board attached:
+
+   ```bash
+   bash unihiker-k10-platformio/scripts/k10-sim-setup.sh            # one-time, ~4 minutes
+   bash unihiker-k10-platformio/scripts/k10-sim.sh --demo           # build + run examples/smiley
+   bash unihiker-k10-platformio/scripts/k10-sim.sh my-k10-project 3.0
+   ```
+
+   esp32sim boots the real `firmware.bin` on an emulated ESP32-S3 and writes what the panel shows to a PNG. Only the ILI9341 display, buttons, I2C/SPI/UART and timers are modelled; camera, microphone, IMU, ASR/TTS and the AI model partitions are not, so voice projects only verify their UI. K10 buttons hang off a PCA9555 I2C expander at `0x20` instead of GPIO pads, which is why the bundled board model answers that address.
 
 For workshops, prepare one offline bundle or self-contained installer per OS/CPU architecture so students do not all download the K10 framework and ESP32 toolchains at the same time:
 

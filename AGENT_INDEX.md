@@ -19,6 +19,7 @@ This file is the cold-start map for agents working in this repository. Read it b
 | Create, fix, compile, or upload an Arduino sketch | `unihiker-k10-arduino` | Read Arduino API references before using K10-specific classes. |
 | Set up Arduino CLI or K10 BSP | `unihiker-k10-arduino` | Configure both the K10 BSP URL and an ESP32 Core URL before installing `UNIHIKER:esp32`. |
 | Create, fix, compile, upload, or monitor a PlatformIO K10 project | `unihiker-k10-platformio` | Read PlatformIO workflow notes and the bundled K10 Arduino API references before using K10-specific classes. |
+| Run K10 firmware and check the screen without hardware | `unihiker-k10-platformio` | Read `references/k10-esp32sim-simulation.md`; build with `pio run`, then run `scripts/k10-sim.sh`. Only display, buttons, I2C/SPI/UART and timers are modelled; never claim ASR, TTS, camera, IMU or AI results from a simulation. |
 | Build or diagnose a K10 experiment-box PlatformIO/LVGL project | `unihiker-k10-box-platformio` | Read `references/hardware-map.md`; keep native K10 devices separate from box IO `0x20`, line tracker `0x30`, and QMI8658 `0x6B`. |
 | Build a QMI8658 tilt/flick-controlled LVGL game for the K10 experiment box | `unihiker-k10-box-platformio` | Read `references/six-axis-games.md`; calibrate neutral input and distinguish box QMI8658 from native SC7A20H. |
 | Build a K10 microphone FFT waveform/spectrum with sound-reactive box lights | `unihiker-k10-box-platformio` | Read `references/audio-fft.md`; microphone PCM is K10-native I2S while traffic lights belong to box IO `0x20`. |
@@ -67,6 +68,7 @@ Use scripts when the task involves deterministic device operations:
 | Install the pinned K10 experiment-box driver | `unihiker-k10-box-platformio/scripts/install-k10-box-driver.sh` |
 | LAN server compile and Web Serial firmware upload | `k10-compile-server/scripts/compile-project.sh --web-serial` or `compile-project.ps1 -WebSerial` |
 | PlatformIO workshop offline bundle | `unihiker-k10-platformio/scripts/prepare-offline-bundle.sh`, `prepare-macos-offline-installer.sh`, `prepare-windows-offline-installer.ps1`, `install-offline-bundle.sh`, `install-offline-bundle.ps1`, or `doctor-offline.sh` |
+| Hardware-free firmware simulation | `unihiker-k10-platformio/scripts/k10-sim-setup.sh` once, then `k10-sim.sh <project> <seconds>` or `k10-sim.sh --demo` |
 | MicroPython firmware flashing | `unihiker-k10-micropython/scripts/flash-micropython.sh` or `flash-mp-auto.sh` |
 | MicroPython file upload | `unihiker-k10-micropython/scripts/upload-micropython.sh` |
 | HTTP OTA binary upload | `unihiker-k10-ota/scripts/ota_upload.py` or `ota_upload.ps1` |
@@ -84,9 +86,12 @@ python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py unihiker-
 python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py unihiker-k10-ota
 bash -n unihiker-k10-arduino/scripts/*.sh
 bash -n unihiker-k10-platformio/scripts/*.sh
+python -m py_compile unihiker-k10-platformio/scripts/k10-sim-patch.py
 bash -n unihiker-k10-box-platformio/scripts/*.sh
 bash -n k10-compile-server/scripts/*.sh
 bash -n unihiker-k10-micropython/scripts/*.sh
 ```
 
 For code generation tasks, verification should also include the appropriate compile, upload dry run, or firmware-flashing preflight when hardware access is available.
+
+For simulation changes, `bash unihiker-k10-platformio/scripts/k10-sim.sh --demo` must build `examples/smiley` and write three distinct frames (smile, blink, laugh) to its `sim/` directory.
