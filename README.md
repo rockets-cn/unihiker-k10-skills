@@ -199,12 +199,17 @@ Observed hardware and software constraints are captured in the skill:
 
 - Do not report `k10.getAccelerometerX/Y/Z()` zeros as valid box acceleration when startup reports `SC7A20H Device not found`; read and label the box QMI8658 instead.
 - Format floating-point values with `snprintf`, then update LVGL with `lv_label_set_text`. The bundled LVGL configuration disables float formatting, and a large `lv_label_set_text_fmt` call can crash when opening a data-heavy page.
+- Only `lv_font_montserrat_14` exists in the prebuilt `liblvgl.a`, so larger text must be generated as source with `lv_font_conv --no-compress`; the default RLE compression draws nothing and reports no error. Set the label font before `lv_label_set_text`, or the glyphs are clipped to the 14 px extent.
 - Treat ultrasonic `0xFFFF` as no valid reading and display `--`.
 - Motor log output is not proof of movement. The tested startup pulse uses duty `255` for roughly 800-1000 ms, with a stop interval before reversal; verify wheel motion or a simultaneous QMI8658 change.
 - Never start actuator tests at boot. Require an explicit action and stop motors, buzzers, and LEDs on completion, cancellation, page exit, and startup.
 
 Additional tested patterns include:
 
+- A single-screen 240 x 320 sensor dashboard with generated 16/20/28 px fonts: AHT20
+  temperature and humidity, LTR-303 ambient light, and SC7A20H X/Y/Z with a 0 g tick. A
+  switches units, B freezes sampling, sensor callbacks only set `std::atomic` flags, and text
+  is written only when the value changes so LVGL repaints just the changed regions.
 - A single-screen 18 x 18 Snake game controlled only by the box QMI8658. It
   averages 0.6 seconds of neutral-position samples, waits for the first tilt,
   combines accelerometer tilt with gyroscope flick response, and supports an

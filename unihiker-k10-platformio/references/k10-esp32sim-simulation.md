@@ -69,6 +69,22 @@ bash scripts/k10-sim.sh --demo     # builds examples/smiley, writes 3 frames to 
 (print the whole firmware console instead of just the verdict). Environment overrides:
 `ESP32SIM`, `ESP32SIM_ROM`.
 
+**Always pass `--env` when the project has more than one environment.** The auto-discovery
+takes the first `.pio/build/*/firmware.bin` in shell glob order, and `unihiker-sim/` sorts
+before `unihiker/` (`-` is 0x2D, `/` is 0x2F). A project that keeps a demo or preview
+environment alongside the real one therefore runs the demo firmware by default, and every
+rebuild looks like it had no effect:
+
+```bash
+bash scripts/k10-sim.sh . 4.0 --env unihiker        # real firmware
+bash scripts/k10-sim.sh . 4.0 --env unihiker-sim    # demo data, layout only
+```
+
+Keep the two split at the source level (`-DK10_DASH_DEMO_DATA`) rather than at build time only,
+so the demo env cannot drift from the real one. The demo env is what you look at for layout; the
+real env is what proves the missing-device path, because the emulator has no sensor models and
+every reading renders as `--`.
+
 To drive the firmware, write a script file and pass `--script`:
 
 ```text
@@ -97,6 +113,12 @@ immediately. That is why the board model does three things:
 1. `input_levels()` reports the two button lines high at reset, so nothing reads as pressed.
 2. `gpio_input()` maps a scripted `press btnA` onto the expander's input bits.
 3. `i2c_devices()` serves `0x20` with input ports defaulting to `0xff`.
+
+A scripted `press` clears both expander ports instead of driving one line, so `press btnB`
+reads as A and B held together — a firmware that also switches units on A will change units
+while you are testing the B handler. Treat the emulator as proof that the handler runs and the
+widget updates, not as proof that the two buttons are independent; verify single-button
+behaviour on hardware.
 
 ## Status line
 
@@ -127,6 +149,7 @@ take about two seconds of wall clock. Faster than flashing hardware for pure UI 
 | Buttons act pressed at boot | Something reads the expander before the model answers; confirm the board in use is `unihiker-k10`, not `none` |
 | Garbage colours or shifted image | Rotation/`madctl` mismatch — the model already undoes MADCTL, so a shift means the firmware set an orientation the panel does not support |
 | Empty PNG but a full report line | `--max-seconds` ended before the first draw; raise it |
+| Rebuild changes nothing on screen | Another env's `firmware.bin` was picked — pass `--env NAME`; compare `RAMWR`/pixel counts between runs to prove the image changed |
 | `Serial.printf` prints nothing | `Serial` goes to USB CDC: use `--console usb`, or switch the debug line to `printf()` on uart0 |
 
 ## CI and clean-up
