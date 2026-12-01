@@ -1,6 +1,7 @@
 //! UNIHIKER K10 (DFRobot UNIHIKER, ESP32-S3, 8 MB PSRAM, 16 MB flash):
 //!   - 2.8" 240×320 TFT, TFT_eSPI `ILI9341_DRIVER` over SPI: SCLK 12, MOSI 21, CS 14, DC 13
-//!   - buttons, backlight and amp enable behind an I2C GPIO expander (PCA9555 at 0x20) —
+//!   - buttons, backlight and amp enable behind an I2C GPIO expander (XL9535QF24 at 0x20,
+//!     PCA9555/TCA9555-compatible register map) —
 //!     `digital_read()` in the K10 library addresses the expander, never a pad
 //!   - light sensor (LTR303ALS) and accelerometer (SC7A20H): not modelled
 use std::sync::{Arc, Mutex};

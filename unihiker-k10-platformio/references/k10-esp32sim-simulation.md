@@ -87,7 +87,7 @@ also handy when debugging on real hardware.
 | Panel | ILI9341, 240×320, `TFT_eSPI ILI9341_DRIVER` |
 | SPI pins | SCLK 12, MOSI 21, CS 14, DC 13 (no MISO) |
 | Memory | 16 MB flash, 8 MB PSRAM |
-| Buttons | **not on GPIO pads** — I2C GPIO expander PCA9555 at address `0x20` |
+| Buttons | **not on GPIO pads** — I2C GPIO expander **XL9535QF24** at address `0x20` (PCA9555/TCA9555 register map) |
 
 The button finding matters: `digital_read()` in the K10 library addresses the expander, never a
 pad. If the expander is absent the read returns all zeros, the firmware concludes that A and B
