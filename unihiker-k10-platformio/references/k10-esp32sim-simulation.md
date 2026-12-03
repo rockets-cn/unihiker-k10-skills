@@ -12,11 +12,12 @@ board, which makes it a good fit for classroom prep and for iterating on screen 
 
 | Works | Does not work |
 | --- | --- |
-| Boot, app start, `setup()`/`loop()` | Camera, microphone, IMU (SC7A20H), light sensor (LTR303ALS) |
+| Boot, app start, `setup()`/`loop()` | Camera, microphone |
 | Display: ILI9341 240×320 over SPI, full LVGL/canvas output | ASR wake words, TTS, built-in AI models (no voice model flash contents) |
-| Buttons A and B (through the I2C expander) | RGB LED strip beyond the modelled GPIO writes |
-| `millis()`, timers, I2C, SPI, UART/`printf` | Wi-Fi-dependent behaviour, OTA in detail |
-| Scripted host input (`press`, `gpio`, `stop`) | Real-world electrical edge cases |
+| Buttons A and B (through the I2C expander, independently) | RGB LED strip beyond the modelled GPIO writes |
+| AHT20 temp/humidity (0x38), LTR303ALS light (0x29), SC7A20H accel/gesture (0x19) | Wi-Fi-dependent behaviour, OTA in detail |
+| `millis()`, timers, I2C, SPI, UART/`printf` | Real-world electrical edge cases |
+| Scripted host input (`press`, `gpio`, `stop`), injected sensor readings | Timing of real sensor conversion / I2C bus errors |
 
 Library initialisation for missing devices prints `not found` and continues, so code that
 touches several peripherals still reaches the drawing calls. Expect ASR/TTS/face-recognition
@@ -66,8 +67,8 @@ bash scripts/k10-sim.sh --demo     # builds examples/smiley, writes 3 frames to 
 `k10-sim.sh` finds `.pio/build/*/firmware.bin` automatically, passes the K10 memory geometry
 (16 MB flash, 8 MB PSRAM), and saves the final frame to `sim/sim-<seconds>s.png`. Options:
 `--out PNG`, `--script FILE`, `--env NAME`, `--console uart0|usb|both|none`, `--show-console`
-(print the whole firmware console instead of just the verdict). Environment overrides:
-`ESP32SIM`, `ESP32SIM_ROM`.
+(print the whole firmware console instead of just the verdict), plus the sensor options below.
+Environment overrides: `ESP32SIM`, `ESP32SIM_ROM`, and the `K10_SIM_*` sensor variables.
 
 **Always pass `--env` when the project has more than one environment.** The auto-discovery
 takes the first `.pio/build/*/firmware.bin` in shell glob order, and `unihiker-sim/` sorts
@@ -82,10 +83,50 @@ bash scripts/k10-sim.sh . 4.0 --env unihiker-sim    # demo data, layout only
 
 Keep the two split at the source level (`-DK10_DASH_DEMO_DATA`) rather than at build time only,
 so the demo env cannot drift from the real one. The demo env is what you look at for layout; the
-real env is what proves the missing-device path, because the emulator has no sensor models and
-every reading renders as `--`.
+real env now has register-level sensor models, so its readings come from the values injected
+below rather than `--`.
 
-To drive the firmware, write a script file and pass `--script`:
+## Injecting sensor readings
+
+Sensors are static for a run: the CLI writes `K10_SIM_*` variables that the board model reads
+when it builds its I2C devices. Values are available from the first instruction and survive a
+SoC reset.
+
+```bash
+bash scripts/k10-sim.sh . 4.0 --env unihiker \
+  --light 3000 --temp 31.5 --humidity 72 --tilt left --out sim/room.png
+```
+
+| Flag | Default | What firmware sees |
+| --- | --- | --- |
+| `--light N` | 500 lux | `k10.readALS()` ≈ N (CH0 = round(N / 1.7743), CH1 = 0) |
+| `--temp C` | 25 °C | `AHT20.getData(AHT20::eAHT20TempC)` / `eAHT20TempF` |
+| `--humidity PCT` | 50 %RH | `AHT20.getData(AHT20::eAHT20HumiRH)` |
+| `--tilt NAME` | none | SC7A20H gesture at 0x35; `none`/`left`/`right`/`forward`/`back`/`up`/`down` |
+| `--shake` | off | one `0x01` gesture pulse; overrides `--tilt` |
+| `--accel X,Y,Z` | tilt vector | raw 12-bit signed counts, overrides the vector implied by `--tilt` |
+| `--sensors FILE` | — | `KEY=VALUE` lines (`light`, `temp`, `humidity`, `tilt`, `shake`, `accel`), `#` comments allowed |
+
+`examples/sensor-probe` prints all nine values (temp, humidity, lux, X/Y/Z, and the three
+gestures) on the panel. Build it once and compare two runs to see the injection take effect:
+
+```bash
+cd examples/sensor-probe && pio run
+bash ../../scripts/k10-sim.sh . 3.0 --env unihiker --out sim/base.png
+bash ../../scripts/k10-sim.sh . 3.0 --env unihiker --light 3000 --temp 31.5 --humidity 72 \
+  --tilt left --out sim/injected.png
+```
+
+Gesture bits match what `UNIHIKER_K10::isGesture()` checks: left `0x41`, right `0x42`,
+forward `0x44`, back `0x48`, screen-up `0x60`, screen-down `0x50`, shake `0x01`. The accel
+vector follows the tilt (left `-1024` on X, right `+1024`, forward `-1024` on Y, back `+1024`,
+up/down ±1024 on Z); `--accel` replaces it. CLI flags override values from `--sensors`, and
+both override any `K10_SIM_*` already in the environment. Register-level details: the K10
+library writes `0x80=0x01`/`0x85=0x03` then reads four bytes from `0x88` on the LTR303; it
+triggers AHT20 with `0xAC 0x33 0x00` and reads seven bytes including CRC; it gates SC7A20H
+data on status `0x27` low nibble `0x0f` and reads six bytes from `0xa8`.
+
+To drive button and GPIO input, write a script file and pass `--script`:
 
 ```text
 1.2 press btnA 200     # hold A for 200 ms starting at t = 1.2 s
@@ -114,11 +155,9 @@ immediately. That is why the board model does three things:
 2. `gpio_input()` maps a scripted `press btnA` onto the expander's input bits.
 3. `i2c_devices()` serves `0x20` with input ports defaulting to `0xff`.
 
-A scripted `press` clears both expander ports instead of driving one line, so `press btnB`
-reads as A and B held together — a firmware that also switches units on A will change units
-while you are testing the B handler. Treat the emulator as proof that the handler runs and the
-widget updates, not as proof that the two buttons are independent; verify single-button
-behaviour on hardware.
+A scripted `press btnA` / `press btnB` now drives only its own expander input bit: KeyA is
+port 1 bit 4, KeyB is port 0 bit 2. The old model cleared both ports for either button, which
+made `press btnB` look like A and B held together. Debounce timing still needs real hardware.
 
 ## Status line
 
@@ -126,7 +165,7 @@ Each run ends with two report lines:
 
 ```text
 [emu] stop: Halted — core0 10189964 + core1 44848519 insns in 1.9s wall = 28.9 Minsn/s; emulated 3.000s (720000000 cycles)
-[emu] k10 tft: 3 RAMWR, 230400 pixels, madctl=0x88 colmod=0x55 inverted=false on=true bbox=Some((0, 0, 239, 319)) top colours [(efbf, bc94), (fe66, 4e44), (3123, 126c), (d9c9, 334), (fd16, 2c8)]; gpio events 258
+[emu] k10 tft: 3 RAMWR, 230400 pixels, madctl=0x88 colmod=0x55 inverted=false on=true bbox=Some((0, 0, 239, 319)) top colours [(efbf, bc94), (fe66, 4e44), (3123, 126c), (d9c9, 334), (fd16, 2c8)]; gpio events 258; light=500 lux temp=25.0C humidity=50%RH accel=(0,0,1024) gesture=0x00
 ```
 
 `RAMWR` counts pushes to the panel, `bbox` is the bounding box of everything written, and

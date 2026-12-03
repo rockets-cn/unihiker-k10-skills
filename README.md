@@ -147,7 +147,7 @@ Use the PlatformIO skill when you want K10 Arduino/C++ development through `pio`
    bash unihiker-k10-platformio/scripts/k10-sim.sh my-k10-project 3.0
    ```
 
-   esp32sim boots the real `firmware.bin` on an emulated ESP32-S3 and writes what the panel shows to a PNG. Only the ILI9341 display, buttons, I2C/SPI/UART and timers are modelled; camera, microphone, IMU, ASR/TTS and the AI model partitions are not, so voice projects only verify their UI. K10 buttons hang off an **XL9535QF24** I2C expander at `0x20` instead of GPIO pads. It is a QFN24 part with the PCA9555 register map, so PCA9555/TCA9555 drivers work, which is why the bundled board model answers that address.
+   esp32sim boots the real `firmware.bin` on an emulated ESP32-S3 and writes what the panel shows to a PNG. The ILI9341 display, buttons, AHT20/LTR303ALS/SC7A20H sensors, I2C/SPI/UART and timers are modelled; camera, microphone, ASR/TTS and the AI model partitions are not, so voice projects only verify their UI. Inject sensor values with `--light 3000 --temp 31.5 --humidity 72 --tilt left` (or `--sensors values.env`); see `unihiker-k10-platformio/references/k10-esp32sim-simulation.md`. K10 buttons hang off an **XL9535QF24** I2C expander at `0x20` instead of GPIO pads. It is a QFN24 part with the PCA9555 register map, so PCA9555/TCA9555 drivers work, which is why the bundled board model answers that address.
 
 For workshops, prepare one offline bundle or self-contained installer per OS/CPU architecture so students do not all download the K10 framework and ESP32 toolchains at the same time:
 
